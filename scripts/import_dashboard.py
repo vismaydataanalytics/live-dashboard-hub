@@ -37,8 +37,13 @@ def prepare(source, root=ROOT):
     output = root / 'site/dashboards/sample/index.html'
     output.parent.mkdir(parents=True, exist_ok=True)
     encoded = content.encode('utf-8')
-    if len(encoded) >= 25 * 1024 * 1024:
-        raise ValueError('Prepared HTML exceeds the GitHub browser upload limit; use Git to publish.')
+    # 40 MB sanity bound. The original 25 MB bound was the GitHub browser-upload fallback
+    # limit (the web UI refuses files >25 MB), but publish_dashboard.py always uses Git, and
+    # GitHub Git accepts files up to 100 MB. At ~250 catalogued designs the prepared payload
+    # is ~25.1 MB — just over the old guard despite Git handling it fine. 40 MB keeps a real
+    # check against runaway payload growth while matching the actual Git ceiling.
+    if len(encoded) >= 40 * 1024 * 1024:
+        raise ValueError('Prepared HTML exceeds the 40 MB sanity limit; review what grew before publishing.')
     registry_path = root / 'dashboards.json'
     registry = json.loads(registry_path.read_text(encoding='utf-8'))
     entries = [item for item in registry if item['id'] == 'sample']
